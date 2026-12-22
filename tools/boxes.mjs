@@ -1,0 +1,4 @@
+// crop boxes (1280x720 frame px) on a 0.2s grid, linearly interpolated; shared by capture and solver
+import fs from 'fs'; import { ACTORS } from '../src/tracks.js'; import { hit, project } from '../src/broadcast.js';
+const out = {}; for (const a of ACTORS) { out[a.id] = []; for (let i = 0; i <= 25; i++) { const t = i / 5; let k = 0; while (k < a.k.length - 2 && t >= a.k[k + 1][0]) k++; const [A, B] = [a.k[k], a.k[k + 1]], q = (t - A[0]) / (B[0] - A[0]), P = hit(A[0], A[1], A[2]), Q = hit(B[0], B[1], B[2]), x = P[0] + (Q[0] - P[0]) * q, z = P[2] + (Q[2] - P[2]) * q, h = A[3] + (B[3] - A[3]) * q, f = project(t, [x, h * .5, z]), c = project(t, [x, h * .5 + a.h * .56, z]), s = (f[1] - c[1]) / .56 * 1.42; out[a.id].push([Math.round(c[0] - s / 2), Math.round(c[1] - s / 2), Math.round(s)]); } }
+fs.mkdirSync('tools/data', { recursive: true }); fs.writeFileSync('tools/data/boxes.json', JSON.stringify(out)); console.log(JSON.stringify(out));

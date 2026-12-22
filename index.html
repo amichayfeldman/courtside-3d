@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Courtside 3D: free-camera replay</title><link rel="stylesheet" href="/src/style.css"></head><body>
+<canvas id="c" aria-label="3D basketball arena"></canvas>
+<div id="vid"><div id="yt"></div><p id="vmsg" hidden></p></div><div class="cap" id="capV"><span>Original video</span><button id="snd">Sound</button></div><div class="cap" id="cap3"><span>3D model</span><button id="stack">Stack</button></div>
+<div id="load"><b>Building the arena</b><span>Modelling players, crowd and court from code…</span></div>
+<div id="bug" aria-hidden="true"><div class="tm ind"><i>IND</i><b>0</b></div><div class="tm lal"><i>LAL</i><b id="ls">0</b></div><div class="ck"><span>1ST</span><span id="gc">11:45</span><span id="sc">:10</span></div></div>
+<aside id="panel"><header><strong>Camera</strong><button id="fold" aria-expanded="true" aria-label="Hide camera panel">–</button></header><div id="pb"><button id="cmp" aria-pressed="false">Compare with video</button><div id="views"></div><div class="grid" id="nums"></div><p id="help"><b>Drag</b> to look, <b>WASD</b> to move, <b>Q/E</b> down/up, <b>Shift</b> faster, <b>scroll</b> to zoom. <b>Double-click</b> a spot to fly there.</p><label class="ck2"><input type="checkbox" id="refl" checked> Floor reflections</label><output id="stat"></output></div></aside>
+<div id="bar"><button id="play" aria-label="Pause">❚❚</button><input id="seek" type="range" min="0" max="5" step="0.001" value="0" aria-label="Time"><output id="time">0.00 s</output><div id="speed" role="group" aria-label="Playback speed"></div></div>
+<script type="module" src="/src/main.js"></script></body></html>

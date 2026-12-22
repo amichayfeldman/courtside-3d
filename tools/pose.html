@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>Joint capture</title><body style="margin:0;background:#222;color:#ddd"><canvas id="v"></canvas><pre id="l">loading</pre>
+<script src="/node_modules/@mediapipe/pose/pose.js"></script>
+<script type="module">
+const IDS = ['L77','P13','L5','P40','P2','P43','P23','L12','L4','L15','R34','Rfar','warm'];
+const B = await (await fetch('/tools/data/boxes.json')).json(), sheets = {};
+const box = (id, t) => { const K = B[id], s = Math.min(t * 5, 24.999), a = Math.floor(s), k = s - a; return K[a].map((u, n) => u + (K[a + 1][n] - u) * k); };
+const sheet = async (f) => sheets[f] ||= await createImageBitmap(await (await fetch(`/tools/data/sheets/${String(f).padStart(2, '0')}.jpg`)).blob());
+const pose = new Pose({ locateFile: (f) => '/node_modules/@mediapipe/pose/' + f });
+pose.setOptions({ modelComplexity: 2, staticImageMode: true, smoothLandmarks: false, minDetectionConfidence: 0.3 });
+let got; pose.onResults((r) => { got = r; });
+const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
+// sub = [x,y,s] region of the 180px tile; result in 1280x720 broadcast pixels
+window.tile = async (f, id, sub) => { const im = await sheet(f - (f % 2)), i = IDS.indexOf(id), X = (i % 7) * 180 + sub[0], Y = ((f % 2) * 2 + Math.floor(i / 7)) * 180 + sub[1]; g.fillStyle = '#777'; g.fillRect(0, 0, 512, 512); g.drawImage(im, X, Y, sub[2], sub[2], 0, 0, 512, 512); };
+window.det = async (f, id, sub) => { await tile(f, id, sub); got = null; await pose.send({ image: cv }); if (!got?.poseLandmarks) return null; const t = Math.min(4.99, f / 15 + .004), b = box(id, t), k = b[2] / 180, q = sub[2] * k; return { p: got.poseLandmarks.map((p) => [+(b[0] + sub[0] * k + p.x * q).toFixed(1), +(b[1] + sub[1] * k + p.y * q).toFixed(1), +p.visibility.toFixed(2)]), w: got.poseWorldLandmarks.map((p) => [+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3)]) }; };
+// Many attempts per player per frame: neighbours hidden by grey side masks, plus forward/backward tracking.
+const FULL = [0, 0, 180], MASKS = [null, [90, 62]]; for (const dx of [-15, 0, 15]) for (const hw of [26, 38, 52]) MASKS.push([90 + dx, hw]);
+const mask = (m) => { if (!m) return; const k = 512 / 180; g.fillStyle = '#8a8378'; g.fillRect(0, 0, (m[0] - m[1]) * k, 512); g.fillRect((m[0] + m[1]) * k, 0, 512, 512); };
+const pt = new Pose({ locateFile: (f) => '/node_modules/@mediapipe/pose/' + f }); pt.setOptions({ modelComplexity: 2, staticImageMode: false, smoothLandmarks: false, minDetectionConfidence: 0.3, minTrackingConfidence: 0.3 }); pt.onResults((r) => { got = r; });
+const go = async (P, f, id, m) => { await tile(f, id, FULL); mask(m); got = null; await P.send({ image: cv }); if (!got?.poseLandmarks) return null; const b = box(id, Math.min(4.99, f / 15 + .004)); return { p: got.poseLandmarks.map((p) => [+(b[0] + p.x * b[2]).toFixed(1), +(b[1] + p.y * b[2]).toFixed(1), +p.visibility.toFixed(2)]), w: got.poseWorldLandmarks.map((p) => [+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3)]) }; };
+window.st = { done: 0, err: null }; const vis = (id, f) => { const b = box(id, f / 15); return b[0] + b[2] * .5 > 20 && b[0] + b[2] * .5 < 1260; };
+window.run = async (ids = IDS) => { try { for (const id of ids) { const R = {}, F = []; for (let f = 0; f < 75; f++) if (vis(id, f)) F.push(f); for (const f of F) { R[f] = []; for (const m of MASKS) { const r = await go(pose, f, id, m); if (r) R[f].push(r); } } for (const m of [null, [90, 45]]) for (const L of [F, [...F].reverse()]) { pt.reset(); for (const f of L) { const r = await go(pt, f, id, m); if (r) R[f].push({ ...r, tr: 1 }); } } await fetch('/__save/c_' + id, { method: 'POST', body: JSON.stringify(R) }); st.done++; st.id = id; } } catch (e) { st.err = String(e && e.stack || e); } };
+// contact strip with skeleton overlay
+window.show = async (f, ids, sub = [0, 0, 180], P) => { const v = document.querySelector("#v"), S = 220; v.width = S * Math.min(4, ids.length); v.height = S * Math.ceil(ids.length / 4); const c = v.getContext('2d'); for (let i = 0; i < ids.length; i++) { const X = (i % 4) * S, Y = Math.floor(i / 4) * S, r = P ? P[ids[i]]?.[f] : await det(f, ids[i], sub); await tile(f, ids[i], sub); c.drawImage(cv, X, Y, S, S); if (!r) continue; const b = box(ids[i], f / 15 + .004), k = b[2] / 180, m = (p) => [X + (p[0] - b[0] - sub[0] * k) / (sub[2] * k) * S, Y + (p[1] - b[1] - sub[1] * k) / (sub[2] * k) * S]; for (const [a, d] of POSE_CONNECTIONS) { if (a < 11 || d < 11) continue; c.strokeStyle = a % 2 ? '#0f0' : '#f0f'; c.lineWidth = 2; c.beginPath(); c.moveTo(...m(r.p[a])); c.lineTo(...m(r.p[d])); c.stroke(); } } };
+await pose.initialize(); await pt.initialize(); st.ready = true; document.querySelector('#l').textContent = 'ready';
+</script>
